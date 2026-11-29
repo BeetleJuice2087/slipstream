@@ -441,6 +441,7 @@
       { id: 'psychedelic', name: 'Psychedelic', price: 400, desc: 'Colors that never sit still' },
       { id: 'halloween', name: 'Halloween', price: 200, season: 'halloween', desc: 'Orange, purple and black' },
       { id: 'harvest', name: 'Harvest', price: 200, season: 'thanksgiving', desc: 'Pumpkin, gold, walnut and cream' },
+      { id: 'christmas', name: 'Christmas', price: 200, season: 'christmas', desc: 'Red, green, gold and snow white' },
     ],
     board: [
       { id: 'default', name: 'Default', price: 0, tone: 'auto' },
@@ -460,6 +461,9 @@
       { id: 'cranberry', name: 'Cranberry', price: 150, tone: 'dark', season: 'thanksgiving', desc: 'Deep cranberry red' },
       { id: 'hayloft', name: 'Hayloft', price: 150, tone: 'light', season: 'thanksgiving', desc: 'Warm golden straw' },
       { id: 'pecan', name: 'Pecan', price: 150, tone: 'mid', season: 'thanksgiving', desc: 'Toasty pecan brown' },
+      { id: 'evergreen', name: 'Evergreen', price: 150, tone: 'dark', season: 'christmas', desc: 'Deep pine green' },
+      { id: 'snowfall', name: 'Snowfall', price: 150, tone: 'light', season: 'christmas', desc: 'Fresh white snow' },
+      { id: 'gingerbread', name: 'Gingerbread', price: 150, tone: 'mid', season: 'christmas', desc: 'Warm gingerbread brown' },
     ],
     trail: [
       { id: 'classic', name: 'Classic', price: 0, desc: 'A soft streak' },
@@ -478,6 +482,10 @@
       { id: 'feathers', name: 'Feathers', price: 200, season: 'thanksgiving', desc: 'Turkey feathers float away' },
       { id: 'acorns', name: 'Acorns', price: 200, season: 'thanksgiving', desc: 'Acorns tumble down' },
       { id: 'pie', name: 'Pie', price: 200, season: 'thanksgiving', desc: 'Little pumpkin pies' },
+      { id: 'snow', name: 'Snowflakes', price: 200, season: 'christmas', desc: 'Snowflakes drift down' },
+      { id: 'presents', name: 'Presents', price: 200, season: 'christmas', desc: 'A trail of wrapped gifts' },
+      { id: 'canes', name: 'Candy Canes', price: 200, season: 'christmas', desc: 'Candy canes tumble away' },
+      { id: 'ornaments', name: 'Ornaments', price: 200, season: 'christmas', desc: 'Shiny ornaments bounce up' },
     ],
   };
   const STYLE_KINDS = [['arrows', 'Arrow colors'], ['board', 'Board'], ['trail', 'Flight trail']];
@@ -486,6 +494,7 @@
   const SEASONS = {
     halloween: { name: 'Halloween', month: 9, until: 'Oct 31', emoji: '🎃' },
     thanksgiving: { name: 'Thanksgiving', month: 10, until: 'Nov 30', emoji: '🦃' },
+    christmas: { name: 'Christmas', month: 11, until: 'Dec 31', emoji: '🎄' },
   };
   const seasonNow = () => { const m = new Date().getMonth(); return Object.keys(SEASONS).find((k) => SEASONS[k].month === m) || null; };
   const styleItem = (kind, id) => STYLE[kind].find((it) => it.id === id) || STYLE[kind][0];
@@ -601,6 +610,10 @@
     feathers: { len: 2.2, opacity: 0.5, color: '#a0612c', specks: 'icon', icon: 'feather', every: 75 },
     acorns:   { len: 2.2, opacity: 0.5, color: '#b5651d', specks: 'icon', icon: 'acorn', every: 75 },
     pie:      { len: 2.2, opacity: 0.55, color: '#e88a2e', specks: 'icon', icon: 'pie', every: 80 },
+    snow:     { len: 2.2, opacity: 0.5, color: '#cfe6ff', specks: 'icon', icon: 'snowflake', every: 55 },
+    presents: { len: 2.2, opacity: 0.5, color: '#e63946', specks: 'icon', icon: 'present', every: 75 },
+    canes:    { len: 2.2, opacity: 0.5, color: '#ff6b7a', specks: 'icon', icon: 'cane', every: 75 },
+    ornaments:{ len: 2.2, opacity: 0.55, color: '#ffbe0b', specks: 'icon', icon: 'ornament', every: 70 },
   };
   /* Little trail pictures, drawn in a unit box around (0, 0). Used by the
      flat board (SVG), the 3D view (canvas Path2D) and the Shop previews.
@@ -624,6 +637,15 @@
       fill: '#b5651d', stroke: '#4a2a0c', rise: -0.4, spin: 160, tilt: 40 },
     pie: { d: 'M0 0L0.42 0A0.42 0.42 0 1 1 0.297 -0.297ZM0.1 -0.12a0.05 0.05 0 1 0 0.1 0a0.05 0.05 0 1 0 -0.1 0Z',
       fill: '#e07a2e', stroke: '#8a4a12', rise: 0.25, spin: 120, tilt: 60, evenodd: true },
+    // Christmas
+    snowflake: { d: 'M-0.045 -0.470L0.045 -0.470L0.045 0.470L-0.045 0.470ZM0.385 -0.274L0.430 -0.196L-0.385 0.274L-0.430 0.196ZM0.430 0.196L0.385 0.274L-0.430 -0.196L-0.385 -0.274ZM0.000 -0.300L0.160 -0.420L0.190 -0.380L0.030 -0.240ZM0.000 -0.300L-0.160 -0.420L-0.190 -0.380L-0.030 -0.240ZM0.260 -0.150L0.444 -0.071L0.424 -0.025L0.223 -0.094ZM0.260 -0.150L0.284 -0.349L0.234 -0.355L0.193 -0.146ZM0.260 0.150L0.284 0.349L0.234 0.355L0.193 0.146ZM0.260 0.150L0.444 0.071L0.424 0.025L0.223 0.094ZM0.000 0.300L-0.160 0.420L-0.190 0.380L-0.030 0.240ZM0.000 0.300L0.160 0.420L0.190 0.380L0.030 0.240ZM-0.260 0.150L-0.444 0.071L-0.424 0.025L-0.223 0.094ZM-0.260 0.150L-0.284 0.349L-0.234 0.355L-0.193 0.146ZM-0.260 -0.150L-0.284 -0.349L-0.234 -0.355L-0.193 -0.146ZM-0.260 -0.150L-0.444 -0.071L-0.424 -0.025L-0.223 -0.094Z',
+      fill: '#f4f9ff', stroke: 'rgba(90,140,200,0.55)', rise: -0.35, spin: 140, tilt: 30 },
+    present: { d: 'M-0.36 -0.1L0.36 -0.1L0.36 0.42L-0.36 0.42ZM-0.42 -0.26L0.42 -0.26L0.42 -0.1L-0.42 -0.1ZM-0.05 -0.26L0.05 -0.26L0.05 0.42L-0.05 0.42ZM0 -0.26L-0.24 -0.44L-0.2 -0.26ZM0 -0.26L0.24 -0.44L0.2 -0.26Z',
+      fill: null, fills: ['#e63946', '#2a9d8f', '#3a86ff', '#ffbe0b', '#8338ec'], stroke: '#ffffff', rise: 0.2, spin: 100, tilt: 60, evenodd: true },
+    cane: { d: 'M-0.2 0.46L-0.2 -0.2A0.2 0.2 0 0 1 0.2 -0.2L0.2 -0.06L0.08 -0.06L0.08 -0.2A0.08 0.08 0 0 0 -0.08 -0.2L-0.08 0.46ZM-0.2 0.32L-0.08 0.24L-0.08 0.27L-0.2 0.35ZM-0.2 0.14L-0.08 0.06L-0.08 0.09L-0.2 0.17ZM-0.2 -0.04L-0.08 -0.12L-0.08 -0.09L-0.2 -0.01ZM0.08 -0.2L0.2 -0.24L0.2 -0.21L0.08 -0.17Z',
+      fill: '#fff6f6', stroke: '#d62839', rise: -0.3, spin: 180, tilt: 120 },
+    ornament: { d: 'M-0.34 0.1a0.34 0.34 0 1 0 0.68 0a0.34 0.34 0 1 0 -0.68 0ZM-0.1 -0.34L0.1 -0.34L0.1 -0.22L-0.1 -0.22ZM-0.05 -0.4a0.05 0.05 0 1 0 0.1 0a0.05 0.05 0 1 0 -0.1 0ZM-0.33 0.04L0.33 0.04L0.33 0.08L-0.33 0.08Z',
+      fill: null, fills: ['#e63946', '#ffbe0b', '#2a9d8f', '#3a86ff', '#c77dff'], stroke: 'rgba(255,255,255,0.85)', rise: 0.3, spin: 90, tilt: 50 },
   };
   /* Random look for each speck: a starting tilt (up to ±tilt degrees) and a
      spin that turns either way, between half and the full `spin` amount. */

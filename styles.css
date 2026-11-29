@@ -1074,6 +1074,8 @@ button.cal-day.is-perfect { background: color-mix(in srgb, var(--gold) 22%, tran
   --l0: #059a5e; --l1: #06775d; --l2: #076892; --l3: #514aab; --l4: #64257c; --l5: #1e3a7a; --l6: #018eb4; --l7: #b0258f; }
 .skin.th-harvest { --d0: #e8621f; --d1: #e8a214; --d2: #f2e8d0; --d3: #cc7a33; --d4: #b07a4e; --d5: #f6c55c; --d6: #d9531e; --d7: #dcc29a;
   --l0: #c8450a; --l1: #b37b08; --l2: #5c3310; --l3: #a35c1a; --l4: #7a4416; --l5: #8f330c; --l6: #6e4a22; --l7: #9a6a10; }
+.skin.th-christmas { --d0: #ff4d4d; --d1: #34c46a; --d2: #ffd447; --d3: #f5f7ff; --d4: #b9c7d6; --d5: #ff8f8f; --d6: #8fe3a8; --d7: #e8b04a;
+  --l0: #c1121f; --l1: #1f7a3a; --l2: #a67c00; --l3: #3b4a5a; --l4: #7a1020; --l5: #2d6a4f; --l6: #b8860b; --l7: #5a6b7d; }
 .skin.th-halloween { --d0: #f78302; --d1: #cc90ff; --d2: #f3edd6; --d3: #7be04a; --d4: #ffc93c; --d5: #fe3854; --d6: #ed43ca; --d7: #b6bfd3;
   --l0: #e34300; --l1: #5224a4; --l2: #1a1a1a; --l3: #218d2b; --l4: #8f6200; --l5: #a40014; --l6: #9e1c89; --l7: #505b73; }
 /* Psychedelic arrows: game.js steps every color slot around the hue wheel
@@ -1101,6 +1103,9 @@ button.cal-day.is-perfect { background: color-mix(in srgb, var(--gold) 22%, tran
 .skin.bg-cranberry { --board: #5a0f22; --dot: #a64a5e; --line: #701a30; --stuck: #ffe066; }
 .skin.bg-hayloft { --board: #f3d98c; --dot: #b8913a; --line: #e5c46c; }
 .skin.bg-pecan { --board: #8b5a2b; --dot: #5a3714; --line: #7a4d22; --stuck: #ffe066; }
+.skin.bg-evergreen { --board: #0f3b28; --dot: #3f7a5c; --line: #174a34; --stuck: #ffd447; }
+.skin.bg-snowfall { --board: #eef5fb; --dot: #b6c8dc; --line: #dde8f3; }
+.skin.bg-gingerbread { --board: #a0623a; --dot: #6e3e1f; --line: #8f5531; --stuck: #ffe066; }
 
 /* ---------------- Level, XP and coins ---------------- */
 .coin { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -1179,6 +1184,7 @@ button.cal-day.is-perfect { background: color-mix(in srgb, var(--gold) 22%, tran
 .holiday-until { margin-left: auto; font-family: var(--font-body); font-size: 0.78rem; font-weight: 800; color: var(--hol, var(--accent)); }
 .holiday-halloween { --hol: #f07a12; }
 .holiday-thanksgiving { --hol: #b5651d; }
+.holiday-christmas { --hol: #d62839; }
 .style-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 40px; border-radius: 999px; font-weight: 700; cursor: pointer;
