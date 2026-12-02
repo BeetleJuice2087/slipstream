@@ -90,6 +90,8 @@
         seenSeasons: [], // holiday Shop pop-ups already shown, e.g. 'thanksgiving-2026'
       },
       milestones: {},   // id -> ISO date earned
+      week: { key: null, stars: 0, xp: 0, perfect: 0 }, // this week's totals for the online Rankings
+      rank: { id: null, name: null, sent: null },        // your Rankings player id (kept private) and name
     };
   }
   function isPlain(o) { return o && typeof o === 'object' && !Array.isArray(o); }
@@ -2647,6 +2649,7 @@
       const coins = run.boards * (TIMED_COINS[run.diff] || 1) + Math.floor(run.arrows / 10);
       const xp = Math.round(run.arrows * 0.5) + run.boards * 3;
       run.reward = (coins || xp) ? grant(xp, coins) : null;
+      if (xp) Rank.add({ xp });
       run.milestones = checkMilestones();
       Save.write();
       Sound.play('fail');
@@ -3002,10 +3005,95 @@
     }
     const rw = rewardFor(res.late ? 'daily-late' : sess.mode, d, res.stars, !!res.replay); // no daily bonus for past days
     res.reward = grant(rw.xp, rw.coins);
+    Rank.add({ xp: rw.xp, perfect: perfect ? 1 : 0, stars: sess.mode === 'zen' ? res.stars : 0 });
     res.milestones = checkMilestones();
     Save.data.active = null;
     return res;
   }
+
+  /* ======================================================================
+     RANKINGS: weekly online leaderboards for Zen stars, XP and perfect
+     clears. Weeks start Monday 00:00 UTC, the same moment for everyone.
+     Scores go to a small Cloudflare Worker (RANK_URL). Your player id is a
+     random code kept in your save; it is never shown to other players.
+     ====================================================================== */
+  const RANK_URL = 'https://arrow-escape-rank.christers20.workers.dev'; // the Worker's address, e.g. 'https://arrow-escape-rank.yourname.workers.dev'
+  const RANK_BOARDS = [
+    { id: 'stars', label: 'Zen Stars', unit: '★' },
+    { id: 'xp', label: 'XP', unit: 'XP' },
+    { id: 'perfect', label: 'Perfect', unit: 'perfect' },
+  ];
+  const NAME_A = ['Calm', 'Swift', 'Lucky', 'Happy', 'Brave', 'Clever', 'Sunny', 'Quiet', 'Bold', 'Jolly', 'Mighty', 'Cosmic', 'Breezy', 'Zippy', 'Witty', 'Golden', 'Rapid', 'Gentle', 'Sneaky', 'Royal'];
+  const NAME_B = ['Otter', 'Falcon', 'Fox', 'Panda', 'Comet', 'Arrow', 'Tiger', 'Koala', 'Rocket', 'Lynx', 'Owl', 'Dolphin', 'Badger', 'Pixel', 'Maple', 'Puffin', 'Raven', 'Gecko', 'Bison', 'Moose'];
+  function utcWeekKey(t) {
+    const d = new Date(t == null ? Date.now() : t);
+    const m = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return new Date(m).toISOString().slice(0, 10);
+  }
+  const Rank = {
+    timer: 0, busy: false,
+    on: () => !!RANK_URL,
+    me() {
+      const r = Save.data.rank;
+      if (!r.id) {
+        const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+        const rnd = (n) => (window.crypto && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4e9)) % n;
+        r.id = Array.from({ length: 24 }, () => abc[rnd(abc.length)]).join('');
+        r.name = `${NAME_A[rnd(NAME_A.length)]} ${NAME_B[rnd(NAME_B.length)]} ${10 + rnd(90)}`;
+        Save.soon();
+      }
+      return r;
+    },
+    /** This week's totals; a new week starts them at zero. */
+    week() {
+      const w = Save.data.week, key = utcWeekKey();
+      if (w.key !== key) { w.key = key; w.stars = 0; w.xp = 0; w.perfect = 0; }
+      return w;
+    },
+    add(d) {
+      const w = this.week();
+      w.stars += d.stars || 0; w.xp += d.xp || 0; w.perfect += d.perfect || 0;
+      this.send();
+    },
+    /** Sends this week's totals a moment after a clear (a few clears in a row go as one). */
+    send(now) {
+      if (!this.on()) return;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(() => this.push(), now ? 0 : 2500);
+    },
+    async push() {
+      if (!this.on() || this.busy) return false;
+      const w = this.week(), me = this.me();
+      if (!w.stars && !w.xp && !w.perfect) return true;
+      const sent = `${w.key}:${w.stars}:${w.xp}:${w.perfect}:${me.name}`;
+      if (Save.data.rank.sent === sent) return true;
+      this.busy = true;
+      try {
+        const r = await fetch(RANK_URL + '/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({ id: me.id, name: me.name, week: w.key, stars: w.stars, xp: w.xp, perfect: w.perfect }) });
+        const j = await r.json().catch(() => ({}));
+        if (j.ok) { Save.data.rank.sent = sent; Save.soon(); }
+        return !!j.ok;
+      } catch (e) { return false; } // offline: it goes with the next clear or the next visit to Rankings
+      finally { this.busy = false; }
+    },
+    async top(board, which) {
+      const me = this.me();
+      const r = await fetch(`${RANK_URL}/top?board=${board}&which=${which}&id=${encodeURIComponent(me.id)}`, { cache: 'no-store' });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'failed');
+      return j;
+    },
+    async rename(name) {
+      const me = this.me();
+      const r = await fetch(RANK_URL + '/name', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: me.id, name }) });
+      const j = await r.json().catch(() => ({}));
+      if (!j.ok) return null;
+      me.name = j.name; Save.data.rank.sent = null; Save.write();
+      return j.name;
+    },
+  };
+  addEventListener('online', () => Rank.send(true));
 
   /* ======================================================================
      SCREENS
@@ -3027,6 +3115,115 @@
     const scr = $('#screen-' + name);
     if (name !== 'game') scr.scrollTop = 0;
   }
+
+  /* ---------------- Rankings ---------------- */
+  const rankView = { board: 'stars', which: 'this', data: null, tick: 0, load: 0 };
+  const MEDAL = ['gold', 'silver', 'bronze'];
+  function rankScore(board, n) { return board === 'stars' ? `★ ${fmtNum(n)}` : board === 'xp' ? `${fmtNum(n)} XP` : fmtNum(n); }
+  function rankBadge(rank) {
+    if (rank <= 3) return h('span', { class: 'rank-medal medal-' + MEDAL[rank - 1], 'aria-label': ['1st', '2nd', '3rd'][rank - 1] + ' place',
+      html: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3.5 4M17 5h3a3 3 0 0 1-3.5 4" fill="none"/><path d="M10.5 14h3v3h-3zM8 21h8l-1-3H9z"/></svg><b>${rank}</b>` });
+    return h('span', { class: 'rank-num', text: fmtNum(rank) });
+  }
+  function rankRow(r, board) {
+    return h('li', { class: 'rank-row' + (r.you ? ' is-you' : '') + (r.rank <= 3 ? ' top' + r.rank : '') },
+      rankBadge(r.rank),
+      h('span', { class: 'rank-name-cell' }, r.name, r.you ? h('span', { class: 'rank-you-tag', text: 'You' }) : null),
+      h('span', { class: 'rank-score', text: rankScore(board, r.score) }));
+  }
+  function untilText(ms) {
+    if (ms <= 0) return 'Resetting…';
+    const d = Math.floor(ms / 864e5), hr = Math.floor(ms / 36e5) % 24, mn = Math.floor(ms / 6e4) % 60;
+    return d ? `${d}d ${hr}h` : hr ? `${hr}h ${mn}m` : `${Math.max(1, mn)}m`;
+  }
+  function weekRange(key) {
+    const a = new Date(key + 'T12:00:00Z'), b = new Date(a.getTime() + 6 * 864e5);
+    const f = (d) => `${MONTHS[d.getUTCMonth()].slice(0, 3)} ${d.getUTCDate()}`;
+    return `${f(a)} – ${f(b)}`;
+  }
+  function drawRankClock() {
+    const d = rankView.data, el = $('#rank-clock');
+    if (!d || d.which !== 'this') { el.textContent = ''; return; }
+    el.textContent = '⏱ ' + untilText(d.endsAt - (d.now + (Date.now() - d.got)));
+  }
+  async function loadRankings() {
+    const list = $('#rank-list'), meta = $('#rank-meta'), you = $('#rank-you');
+    for (const b of $$('#rank-board button')) { const on = b.dataset.board === rankView.board; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    for (const b of $$('#rank-when button')) { const on = b.dataset.which === rankView.which; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    const board = RANK_BOARDS.find((b) => b.id === rankView.board);
+    $('#rank-note').textContent = board.id === 'stars' ? 'Stars earned in Zen, 2D and 3D: up to 3 per board.'
+      : board.id === 'xp' ? 'All the XP earned in every mode.' : 'Boards cleared with no hints and no blocked taps, in every mode.';
+    you.hidden = true;
+    if (!Rank.on()) {
+      list.textContent = ''; meta.textContent = '';
+      list.append(h('li', { class: 'rank-empty', text: 'Rankings aren’t switched on in this copy of the game yet.' }));
+      return;
+    }
+    const ticket = ++rankView.load;
+    list.classList.add('is-loading');
+    meta.textContent = 'Loading…';
+    await Rank.push(); // make sure your latest score is in first
+    let d;
+    try { d = await Rank.top(rankView.board, rankView.which); } catch (e) { d = null; }
+    if (ticket !== rankView.load || currentScreen !== 'rankings') return;
+    list.classList.remove('is-loading');
+    list.textContent = '';
+    if (!d) {
+      meta.textContent = '';
+      list.append(h('li', { class: 'rank-empty' }, 'Couldn’t reach the rankings. Check your internet connection.',
+        h('button', { class: 'ghost-btn', type: 'button', text: 'Try again', onclick: () => loadRankings() })));
+      rankView.data = null; drawRankClock();
+      return;
+    }
+    d.got = Date.now();
+    rankView.data = d;
+    if (d.which === 'this') { Save.data.rank.last = d.you ? { week: d.week, board: d.board, rank: d.you.rank } : null; Save.soon(); }
+    drawRankClock();
+    const n = d.players;
+    meta.textContent = d.which === 'this'
+      ? `${weekRange(d.week)} · ${fmtNum(n)} player${n === 1 ? '' : 's'} this week`
+      : `Final results · ${weekRange(d.week)} · ${fmtNum(n)} player${n === 1 ? '' : 's'}`;
+    if (!d.top.length) {
+      list.append(h('li', { class: 'rank-empty', text: d.which === 'this' ? 'No scores yet this week. Clear a board to take 1st place!' : 'Nobody scored last week.' }));
+    }
+    for (const r of d.top) list.append(rankRow(r, d.board));
+    // Not in the top list: show your own place under it.
+    if (d.you && !d.top.some((r) => r.you)) {
+      you.hidden = false; you.textContent = '';
+      you.append(h('div', { class: 'rank-gap', 'aria-hidden': 'true', text: '• • •' }),
+        h('ol', { class: 'rank-list' }, rankRow({ rank: d.you.rank, name: d.you.name, score: d.you.score, you: true }, d.board)));
+    } else if (!d.you && d.which === 'this') {
+      you.hidden = false; you.textContent = '';
+      you.append(h('p', { class: 'rank-hint', text: board.id === 'stars' ? 'Clear a Zen board to get on this week’s ranking.' : board.id === 'xp' ? 'Clear any board to get on this week’s ranking.' : 'Clear a board with no hints and no blocked taps to get on this ranking.' }));
+    }
+  }
+  renderers.rankings = function () {
+    $('#rank-name-input').value = Rank.me().name;
+    clearInterval(rankView.tick);
+    rankView.tick = setInterval(() => { if (currentScreen === 'rankings') drawRankClock(); else clearInterval(rankView.tick); }, 30000);
+    loadRankings();
+  };
+  $('#rank-board').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-board]');
+    if (!b || b.dataset.board === rankView.board) return;
+    Sound.play('tap'); rankView.board = b.dataset.board; loadRankings();
+  });
+  $('#rank-when').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-which]');
+    if (!b || b.dataset.which === rankView.which) return;
+    Sound.play('tap'); rankView.which = b.dataset.which; loadRankings();
+  });
+  $('#rank-name').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const inp = $('#rank-name-input');
+    const want = inp.value.replace(/\s+/g, ' ').trim();
+    if (want === Rank.me().name) return;
+    if (want.length < 3) { toast('Names need at least 3 letters or numbers'); return; }
+    if (!Rank.on()) { Rank.me().name = want; Save.write(); toast('Name saved'); return; }
+    const got = await Rank.rename(want).catch(() => null);
+    if (got) { inp.value = got; toast('Name saved'); loadRankings(); }
+    else { inp.value = Rank.me().name; toast('That name can’t be used. Try another.'); }
+  });
 
   /* ---------------- Home ---------------- */
   const COIN_SVG = '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /></svg>';
@@ -3119,6 +3316,9 @@
     $('#home-coins').textContent = fmtNum(pr.coins);
   }
   renderers.home = function () {
+    const rl = Save.data.rank.last, rb = rl && RANK_BOARDS.find((b) => b.id === rl.board);
+    $('#home-rank').textContent = Rank.on() && rl && rb && rl.week === utcWeekKey() ? `#${fmtNum(rl.rank)} ${rb.label}` : '';
+    if (Rank.on()) Rank.send();
     HeroStream.start();
     renderPlayer();
     setTimeout(() => { if (currentScreen === 'home') { showDailyGift(); showShopNews(); } }, 450);
