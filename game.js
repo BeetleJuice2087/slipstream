@@ -3181,7 +3181,7 @@
     }
     d.got = Date.now();
     rankView.data = d;
-    if (d.which === 'this') { Save.data.rank.last = d.you ? { week: d.week, board: d.board, rank: d.you.rank } : null; Save.soon(); }
+    if (d.which === 'this') { Save.data.rank.last = d.you ? { week: d.week, board: d.board, rank: d.you.rank, score: d.you.score } : null; Save.soon(); }
     drawRankClock();
     const n = d.players;
     meta.textContent = d.which === 'this'
@@ -3329,7 +3329,7 @@
   }
   renderers.home = function () {
     const rl = Save.data.rank.last, rb = rl && RANK_BOARDS.find((b) => b.id === rl.board);
-    $('#home-rank').textContent = Rank.on() && rl && rb && rl.week === utcWeekKey() ? `#${fmtNum(rl.rank)} ${rb.label}` : '';
+    $('#home-rank').textContent = Rank.on() && rl && rb && rl.week === utcWeekKey() ? `#${fmtNum(rl.rank)} ${rb.label}` + (rl.score != null ? ` · ${rankScore(rl.board, rl.score)}` : '') : '';
     if (Rank.on()) Rank.send();
     HeroStream.start();
     renderPlayer();
