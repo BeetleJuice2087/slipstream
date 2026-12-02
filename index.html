@@ -303,18 +303,19 @@
         <span class="head-meta" id="rank-clock"></span>
       </header>
       <div class="seg seg3" id="rank-board" role="radiogroup" aria-label="Ranking">
-        <button type="button" role="radio" data-board="stars" aria-checked="true" class="is-on">Zen Stars</button>
+        <button type="button" role="radio" data-board="stars" aria-checked="true" class="is-on">Zen</button>
         <button type="button" role="radio" data-board="xp" aria-checked="false">XP</button>
         <button type="button" role="radio" data-board="perfect" aria-checked="false">Perfect</button>
       </div>
       <div class="rank-when" id="rank-when" role="radiogroup" aria-label="Week">
         <button type="button" role="radio" data-which="last" aria-checked="false">Last Week</button>
         <button type="button" role="radio" data-which="this" aria-checked="true" class="is-on">This Week</button>
+        <button type="button" class="rank-help" id="rank-help" aria-label="How this ranking works" aria-expanded="false" aria-controls="rank-note">?</button>
       </div>
+      <p class="rank-note" id="rank-note" hidden></p>
       <p class="rank-meta" id="rank-meta"></p>
       <ol class="rank-list" id="rank-list" aria-live="polite"></ol>
       <div class="rank-you" id="rank-you" hidden></div>
-      <p class="rank-note" id="rank-note"></p>
       <form class="rank-name" id="rank-name">
         <label for="rank-name-input">Your name</label>
         <div class="rank-name-row">

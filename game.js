@@ -3005,7 +3005,7 @@
     }
     const rw = rewardFor(res.late ? 'daily-late' : sess.mode, d, res.stars, !!res.replay); // no daily bonus for past days
     res.reward = grant(rw.xp, rw.coins);
-    Rank.add({ xp: rw.xp, perfect: perfect ? 1 : 0, stars: sess.mode === 'zen' ? res.stars : 0 });
+    { const pts = rankWeight(d); Rank.add({ xp: rw.xp, perfect: perfect ? pts : 0, stars: sess.mode === 'zen' ? res.stars * pts : 0 }); }
     res.milestones = checkMilestones();
     Save.data.active = null;
     return res;
@@ -3019,10 +3019,13 @@
      ====================================================================== */
   const RANK_URL = 'https://arrow-escape-rank.christers20.workers.dev'; // the Worker's address, e.g. 'https://arrow-escape-rank.yourname.workers.dev'
   const RANK_BOARDS = [
-    { id: 'stars', label: 'Zen Stars', unit: '★' },
+    { id: 'stars', label: 'Zen', unit: 'pts' },
     { id: 'xp', label: 'XP', unit: 'XP' },
-    { id: 'perfect', label: 'Perfect', unit: 'perfect' },
+    { id: 'perfect', label: 'Perfect', unit: 'pts' },
   ];
+  /* Points, so harder boards count for more: Easy ×1, Medium ×2 ... Inconceivable ×8.
+     Zen points = stars × this; Perfect points = this for each perfect clear. */
+  const rankWeight = (diff) => Math.max(1, E.DIFFICULTY_ORDER.indexOf(diff) + 1);
   const NAME_A = ['Calm', 'Swift', 'Lucky', 'Happy', 'Brave', 'Clever', 'Sunny', 'Quiet', 'Bold', 'Jolly', 'Mighty', 'Cosmic', 'Breezy', 'Zippy', 'Witty', 'Golden', 'Rapid', 'Gentle', 'Sneaky', 'Royal'];
   const NAME_B = ['Otter', 'Falcon', 'Fox', 'Panda', 'Comet', 'Arrow', 'Tiger', 'Koala', 'Rocket', 'Lynx', 'Owl', 'Dolphin', 'Badger', 'Pixel', 'Maple', 'Puffin', 'Raven', 'Gecko', 'Bison', 'Moose'];
   function utcWeekKey(t) {
@@ -3119,7 +3122,7 @@
   /* ---------------- Rankings ---------------- */
   const rankView = { board: 'stars', which: 'this', data: null, tick: 0, load: 0 };
   const MEDAL = ['gold', 'silver', 'bronze'];
-  function rankScore(board, n) { return board === 'stars' ? `★ ${fmtNum(n)}` : board === 'xp' ? `${fmtNum(n)} XP` : fmtNum(n); }
+  function rankScore(board, n) { return board === 'xp' ? `${fmtNum(n)} XP` : `${fmtNum(n)} pts`; }
   function rankBadge(rank) {
     if (rank <= 3) return h('span', { class: 'rank-medal medal-' + MEDAL[rank - 1], 'aria-label': ['1st', '2nd', '3rd'][rank - 1] + ' place',
       html: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3.5 4M17 5h3a3 3 0 0 1-3.5 4" fill="none"/><path d="M10.5 14h3v3h-3zM8 21h8l-1-3H9z"/></svg><b>${rank}</b>` });
@@ -3149,10 +3152,11 @@
   async function loadRankings() {
     const list = $('#rank-list'), meta = $('#rank-meta'), you = $('#rank-you');
     for (const b of $$('#rank-board button')) { const on = b.dataset.board === rankView.board; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
-    for (const b of $$('#rank-when button')) { const on = b.dataset.which === rankView.which; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
+    for (const b of $$('#rank-when button[data-which]')) { const on = b.dataset.which === rankView.which; b.classList.toggle('is-on', on); b.setAttribute('aria-checked', on ? 'true' : 'false'); }
     const board = RANK_BOARDS.find((b) => b.id === rankView.board);
-    $('#rank-note').textContent = board.id === 'stars' ? 'Stars earned in Zen, 2D and 3D: up to 3 per board.'
-      : board.id === 'xp' ? 'All the XP earned in every mode.' : 'Boards cleared with no hints and no blocked taps, in every mode.';
+    const scale = 'Harder boards count more: Easy ×1, Medium ×2, Hard ×3, Expert ×4, Nightmare ×5, Insane ×6, Impossible ×7, Inconceivable ×8.';
+    $('#rank-note').textContent = board.id === 'stars' ? `Zen points: the stars you earn in Zen (2D and 3D), times the difficulty. ${scale}`
+      : board.id === 'xp' ? 'All the XP earned in every mode. Harder boards already give more XP.' : `Perfect points: boards cleared with no hints and no blocked taps, in every mode, times the difficulty. ${scale}`;
     you.hidden = true;
     if (!Rank.on()) {
       list.textContent = ''; meta.textContent = '';
@@ -3198,6 +3202,7 @@
     }
   }
   renderers.rankings = function () {
+    rankHelp(false);
     $('#rank-name-input').value = Rank.me().name;
     clearInterval(rankView.tick);
     rankView.tick = setInterval(() => { if (currentScreen === 'rankings') drawRankClock(); else clearInterval(rankView.tick); }, 30000);
@@ -3208,6 +3213,13 @@
     if (!b || b.dataset.board === rankView.board) return;
     Sound.play('tap'); rankView.board = b.dataset.board; loadRankings();
   });
+  // The "?" shows how the open ranking is scored; tapping anywhere else hides it.
+  function rankHelp(open) {
+    const note = $('#rank-note'), btn = $('#rank-help');
+    note.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.classList.toggle('is-on', open);
+  }
+  $('#rank-help').addEventListener('click', (e) => { e.stopPropagation(); Sound.play('tap'); rankHelp($('#rank-note').hidden); });
+  $('#screen-rankings').addEventListener('click', (e) => { if (!e.target.closest('#rank-help, #rank-note')) rankHelp(false); });
   $('#rank-when').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-which]');
     if (!b || b.dataset.which === rankView.which) return;
