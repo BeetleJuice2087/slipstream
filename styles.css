@@ -1402,3 +1402,12 @@ button.cal-day.is-perfect { background: color-mix(in srgb, var(--gold) 22%, tran
 .rank-name-row input { flex: 1; min-width: 0; min-height: 46px; padding: 0 14px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-weight: 700; }
 .rank-name-row input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .rank-name-row .ghost-btn { min-width: 84px; }
+
+.rank-reroll { flex: none; width: 46px; height: 46px; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--gold);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.rank-reroll:hover { border-color: var(--gold); }
+.rank-reroll svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rank-reroll svg .pip { fill: currentColor; stroke: none; }
+.rank-reroll.spin svg { animation: reroll-spin 0.45s cubic-bezier(.3, 1.4, .5, 1); }
+@keyframes reroll-spin { from { transform: rotate(-200deg) scale(0.8); } to { transform: none; } }
+.reduce-motion .rank-reroll.spin svg { animation: none; }

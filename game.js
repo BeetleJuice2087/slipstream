@@ -3026,8 +3026,16 @@
   /* Points, so harder boards count for more: Easy ×1, Medium ×2 ... Inconceivable ×8.
      Zen points = stars × this; Perfect points = this for each perfect clear. */
   const rankWeight = (diff) => Math.max(1, E.DIFFICULTY_ORDER.indexOf(diff) + 1);
-  const NAME_A = ['Calm', 'Swift', 'Lucky', 'Happy', 'Brave', 'Clever', 'Sunny', 'Quiet', 'Bold', 'Jolly', 'Mighty', 'Cosmic', 'Breezy', 'Zippy', 'Witty', 'Golden', 'Rapid', 'Gentle', 'Sneaky', 'Royal'];
-  const NAME_B = ['Otter', 'Falcon', 'Fox', 'Panda', 'Comet', 'Arrow', 'Tiger', 'Koala', 'Rocket', 'Lynx', 'Owl', 'Dolphin', 'Badger', 'Pixel', 'Maple', 'Puffin', 'Raven', 'Gecko', 'Bison', 'Moose'];
+  const NAME_A = ['Calm', 'Swift', 'Lucky', 'Happy', 'Brave', 'Clever', 'Sunny', 'Quiet', 'Bold', 'Jolly', 'Mighty', 'Cosmic', 'Breezy', 'Zippy', 'Witty', 'Golden', 'Rapid', 'Gentle', 'Sneaky', 'Royal',
+    'Fuzzy', 'Sparky', 'Turbo', 'Dizzy', 'Frosty', 'Noble', 'Peppy', 'Spicy', 'Silly', 'Stormy', 'Mellow', 'Daring', 'Cheery', 'Nimble', 'Lunar', 'Crimson', 'Silver', 'Wild', 'Snowy', 'Fancy'];
+  const NAME_B = ['Otter', 'Falcon', 'Fox', 'Panda', 'Comet', 'Arrow', 'Tiger', 'Koala', 'Rocket', 'Lynx', 'Owl', 'Dolphin', 'Badger', 'Pixel', 'Maple', 'Puffin', 'Raven', 'Gecko', 'Bison', 'Moose',
+    'Penguin', 'Llama', 'Walrus', 'Hedgehog', 'Narwhal', 'Pickle', 'Waffle', 'Muffin', 'Nugget', 'Taco', 'Wizard', 'Ninja', 'Dragon', 'Yeti', 'Phoenix', 'Hamster', 'Lobster', 'Sloth', 'Corgi', 'Pretzel'];
+  function randomRankName() {
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    let name;
+    do name = `${pick(NAME_A)} ${pick(NAME_B)} ${10 + Math.floor(Math.random() * 90)}`; while (name.length > 16); // names are 16 characters at most
+    return name;
+  }
   function utcWeekKey(t) {
     const d = new Date(t == null ? Date.now() : t);
     const m = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
@@ -3042,7 +3050,7 @@
         const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
         const rnd = (n) => (window.crypto && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] : Math.floor(Math.random() * 4e9)) % n;
         r.id = Array.from({ length: 24 }, () => abc[rnd(abc.length)]).join('');
-        r.name = `${NAME_A[rnd(NAME_A.length)]} ${NAME_B[rnd(NAME_B.length)]} ${10 + rnd(90)}`;
+        r.name = randomRankName();
         Save.soon();
       }
       return r;
@@ -3224,6 +3232,14 @@
     const b = e.target.closest('button[data-which]');
     if (!b || b.dataset.which === rankView.which) return;
     Sound.play('tap'); rankView.which = b.dataset.which; loadRankings();
+  });
+  // The dice: try random names until one sticks, then press Save.
+  $('#rank-reroll').addEventListener('click', () => {
+    const inp = $('#rank-name-input'), btn = $('#rank-reroll');
+    let name; do name = randomRankName(); while (name === inp.value || name.length > 16);
+    inp.value = name;
+    Sound.play('tap');
+    btn.classList.remove('spin'); void btn.offsetWidth; btn.classList.add('spin');
   });
   $('#rank-name').addEventListener('submit', async (e) => {
     e.preventDefault();
