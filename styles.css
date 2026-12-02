@@ -1389,9 +1389,10 @@ button.cal-day.is-perfect { background: color-mix(in srgb, var(--gold) 22%, tran
 .rank-gap { text-align: center; color: var(--faint); letter-spacing: 0.2em; padding: 4px 0; }
 .rank-hint { text-align: center; color: var(--muted); font-size: 0.92rem; margin: 10px 0 0; }
 .rank-when { align-items: center; }
-.rank-help { width: 40px; height: 40px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--gold);
-  font-weight: 900; font-size: 1.1rem; cursor: pointer; display: grid; place-items: center; }
-.rank-help:hover, .rank-help.is-on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, var(--surface)); }
+/* "#rank-when" in front so the week pills' padding can't push the "?" off center. */
+.rank-when .rank-help { width: 40px; height: 40px; min-height: 0; padding: 0; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
+  color: var(--gold); font-weight: 900; font-size: 1.15rem; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.rank-when .rank-help:hover, .rank-when .rank-help.is-on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, var(--surface)); color: var(--gold); }
 .rank-note { color: var(--text); font-size: 0.92rem; line-height: 1.45; text-align: left; margin: 12px 0 0; padding: 12px 14px;
   border-radius: var(--r-md); background: var(--surface-2); border: 1px solid color-mix(in srgb, var(--gold) 45%, var(--line)); }
 .rank-note[hidden] { display: none; }
