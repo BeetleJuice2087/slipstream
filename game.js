@@ -3083,10 +3083,20 @@
         const r = await fetch(RANK_URL + '/submit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
           body: JSON.stringify({ id: me.id, name: me.name, week: w.key, stars: w.stars, xp: w.xp, perfect: w.perfect }) });
         const j = await r.json().catch(() => ({}));
-        if (j.ok) { Save.data.rank.sent = sent; Save.soon(); }
+        if (j.ok) { Save.data.rank.sent = sent; Save.soon(); this.refreshPlace(j); }
         return !!j.ok;
       } catch (e) { return false; } // offline: it goes with the next clear or the next visit to Rankings
       finally { this.busy = false; }
+    },
+    /** After a score goes in, update your place on the home screen's Rankings button. */
+    async refreshPlace(sentScores) {
+      const last = Save.data.rank.last, board = (last && last.board) || 'stars', week = this.week().key;
+      if (sentScores && last && last.week === week && sentScores[board] != null) { last.score = sentScores[board]; drawHomeRank(); }
+      try {
+        const d = await this.top(board, 'this');
+        Save.data.rank.last = d.you ? { week: d.week, board: d.board, rank: d.you.rank, score: d.you.score } : Save.data.rank.last;
+        Save.soon(); drawHomeRank();
+      } catch (e) { /* offline: it catches up next time */ }
     },
     async top(board, which) {
       const me = this.me();
@@ -3343,9 +3353,12 @@
     nx.setAttribute('aria-label', nx.title);
     $('#home-coins').textContent = fmtNum(pr.coins);
   }
-  renderers.home = function () {
+  function drawHomeRank() {
     const rl = Save.data.rank.last, rb = rl && RANK_BOARDS.find((b) => b.id === rl.board);
     $('#home-rank').textContent = Rank.on() && rl && rb && rl.week === utcWeekKey() ? `#${fmtNum(rl.rank)} ${rb.label}` + (rl.score != null ? ` · ${rankScore(rl.board, rl.score)}` : '') : '';
+  }
+  renderers.home = function () {
+    drawHomeRank();
     if (Rank.on()) Rank.send();
     HeroStream.start();
     renderPlayer();
